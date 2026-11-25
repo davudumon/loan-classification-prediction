@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard Prediksi Persetujuan Pinjaman</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">PPD - Kelompok 6</p>
+      <h1>Prediksi Persetujuan Pinjaman</h1>
+    </div>
+    <span class="badge">Model: {{ best_model }}</span>
+  </header>
+
+  <main>
+    <section class="metrics-grid">
+      <article class="metric-card"><span>Jumlah Data</span><strong>{{ metrics.dataset_rows }}</strong></article>
+      <article class="metric-card"><span>Data Latih</span><strong>{{ metrics.train_rows }}</strong></article>
+      <article class="metric-card"><span>Data Uji</span><strong>{{ metrics.test_rows }}</strong></article>
+      <article class="metric-card accent"><span>Akurasi Terbaik</span><strong>{{ "%.2f"|format((results|sort(attribute="accuracy", reverse=true)|first).accuracy * 100) }}%</strong></article>
+    </section>
+
+    <section class="dashboard-grid">
+      <article class="panel">
+        <h2>Perbandingan Model</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Model</th><th>Akurasi</th><th>Precision</th><th>Recall</th><th>F1</th><th>AUC</th></tr></thead>
+            <tbody>
+            {% for row in results|sort(attribute="accuracy", reverse=true) %}
+              <tr class="{{ 'selected' if row.model == best_model }}">
+                <td>{{ row.model }}</td>
+                <td>{{ "%.2f"|format(row.accuracy * 100) }}%</td>
+                <td>{{ "%.3f"|format(row.precision) }}</td>
+                <td>{{ "%.3f"|format(row.recall) }}</td>
+                <td>{{ "%.3f"|format(row.f1) }}</td>
+                <td>{{ "%.3f"|format(row.roc_auc) }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="panel form-panel">
+        <h2>Simulasi Prediksi</h2>
+        <form id="predictionForm">
+          <div class="form-grid">
+            <label>Jenis Kelamin<select name="Gender"><option>Male</option><option>Female</option></select></label>
+            <label>Status Menikah<select name="Married"><option>Yes</option><option>No</option></select></label>
+            <label>Tanggungan<select name="Dependents"><option>0</option><option>1</option><option>2</option><option>3+</option></select></label>
+            <label>Pendidikan<select name="Education"><option>Graduate</option><option>Not Graduate</option></select></label>
+            <label>Wiraswasta<select name="Self_Employed"><option>No</option><option>Yes</option></select></label>
+            <label>Area Properti<select name="Property_Area"><option>Semiurban</option><option>Urban</option><option>Rural</option></select></label>
+            <label>Pendapatan Pemohon<input name="ApplicantIncome" type="number" min="0" value="5000" required></label>
+            <label>Pendapatan Penjamin<input name="CoapplicantIncome" type="number" min="0" value="0" required></label>
+            <label>Jumlah Pinjaman<input name="LoanAmount" type="number" min="1" value="120" required></label>
+            <label>Jangka Waktu (hari)<input name="Loan_Amount_Term" type="number" min="1" value="360" required></label>
+            <label>Riwayat Kredit<select name="Credit_History"><option value="1">1 - Baik</option><option value="0">0 - Buruk</option></select></label>
+          </div>
+          <button type="submit">Analisis Pengajuan</button>
+        </form>
+        <div id="predictionResult" class="result" hidden></div>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    document.getElementById("predictionForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const response = await fetch("/predict", {
+        method: "POST",
+        body: new FormData(event.target)
+      });
+      const data = await response.json();
+      const result = document.getElementById("predictionResult");
+      result.hidden = false;
+      result.className = "result " + (data.status_code === "Y" ? "approved" : "rejected");
+      result.innerHTML = "<span>Hasil Prediksi</span><strong>" + data.decision + "</strong><small>Probabilitas diterima: " + data.probability + "%</small>";
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+{
+  "dataset": "burak3ergun/loan-data-set",
+  "dataset_rows": 614,
+  "train_rows": 491,
+  "test_rows": 123,
+  "positive_label": "Y - Disetujui",
+  "best_model": "SVM",
+  "results": [
+    {
+      "model": "Logistic Regression",
+      "accuracy": 0.821138,
+      "precision": 0.862069,
+      "recall": 0.882353,
+      "f1": 0.872093,
+      "roc_auc": 0.875851,
+      "confusion_matrix": [
+        [
+          26,
+          12
+        ],
+        [
+          10,
+          75
+        ]
+      ]
+    },
+    {
+      "model": "K-Nearest Neighbors",
+      "accuracy": 0.731707,
+      "precision": 0.825,
+      "recall": 0.776471,
+      "f1": 0.8,
+      "roc_auc": 0.832043,
+      "confusion_matrix": [
+        [
+          24,
+          14
+        ],
+        [
+          19,
+          66
+        ]
+      ]
+    },
+    {
+      "model": "SVM",
+      "accuracy": 0.829268,
+      "precision": 0.840426,
+      "recall": 0.929412,
+      "f1": 0.882682,
+      "roc_auc": 0.851393,
+      "confusion_matrix": [
+        [
+          23,
+          15
+        ],
+        [
+          6,
+          79
+        ]
+      ]
+    },
+    {
+      "model": "Decision Tree",
+      "accuracy": 0.699187,
+      "precision": 0.8,
+      "recall": 0.752941,
+      "f1": 0.775758,
+      "roc_auc": 0.7,
+      "confusion_matrix": [
+        [
+          22,
+          16
+        ],
+        [
+          21,
+          64
+        ]
+      ]
+    },
+    {
+      "model": "Random Forest",
+      "accuracy": 0.804878,
+      "precision": 0.835165,
+      "recall": 0.894118,
+      "f1": 0.863636,
+      "roc_auc": 0.785604,
+      "confusion_matrix": [
+        [
+          23,
+          15
+        ],
+        [
+          9,
+          76
+        ]
+      ]
+    }
+  ]
+}
