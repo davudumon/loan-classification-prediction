@@ -1,0 +1,9 @@
+[Unit]
+Description=Deploy loan-dashboard when origin/main has a new commit that passed CI
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=civo
+ExecStart=/home/civo/loan-app/deploy/auto-deploy.sh
