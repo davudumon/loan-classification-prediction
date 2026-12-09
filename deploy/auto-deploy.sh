@@ -33,7 +33,7 @@ git merge -q --ff-only origin/main
 sudo docker compose up -d --build
 
 for _ in $(seq 1 30); do
-  if curl -fsS -o /dev/null "$HEALTH_URL"; then
+  if curl -fs -o /dev/null "$HEALTH_URL"; then
     echo "commit ${target:0:7}: live di $HEALTH_URL"
     exit 0
   fi
