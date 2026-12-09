@@ -1,0 +1,8 @@
+services:
+  loan-dashboard:
+    build: .
+    container_name: loan-dashboard
+    restart: unless-stopped
+    # Caddy (glideslope-caddy-1) runs on host network and proxies to this port.
+    ports:
+      - "127.0.0.1:3500:5000"

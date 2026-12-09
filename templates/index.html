@@ -3,37 +3,121 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dashboard Prediksi Persetujuan Pinjaman</title>
+  <title>Prediksi Persetujuan Pinjaman</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+  {% set ranked = results|sort(attribute="accuracy", reverse=true) %}
+  {% set best = (results|selectattr("model", "equalto", best_model)|first) %}
   <header class="topbar">
     <div>
-      <p class="eyebrow">PPD - Kelompok 6</p>
+      <p class="eyebrow">PPD · Kelompok 6</p>
       <h1>Prediksi Persetujuan Pinjaman</h1>
+      <p class="lead">Ubah data pemohon dan lihat langsung bagaimana model {{ best_model }} menilai pengajuannya.</p>
     </div>
-    <span class="badge">Model: {{ best_model }}</span>
   </header>
 
   <main>
-    <section class="metrics-grid">
-      <article class="metric-card"><span>Jumlah Data</span><strong>{{ metrics.dataset_rows }}</strong></article>
-      <article class="metric-card"><span>Data Latih</span><strong>{{ metrics.train_rows }}</strong></article>
-      <article class="metric-card"><span>Data Uji</span><strong>{{ metrics.test_rows }}</strong></article>
-      <article class="metric-card accent"><span>Akurasi Terbaik</span><strong>{{ "%.2f"|format((results|sort(attribute="accuracy", reverse=true)|first).accuracy * 100) }}%</strong></article>
+    <section class="sim-grid">
+      <article class="panel">
+        <div class="panel-head">
+          <h2>Data Pemohon</h2>
+          <div class="presets" role="group" aria-label="Isi contoh profil">
+            <span>Contoh:</span>
+            <button type="button" class="chip" data-preset="good">Profil kuat</button>
+            <button type="button" class="chip" data-preset="weak">Profil lemah</button>
+          </div>
+        </div>
+        <form id="predictionForm">
+          <fieldset>
+            <legend>Profil</legend>
+            <div class="form-grid">
+              <label>Jenis kelamin<select name="Gender"><option value="Male">Laki-laki</option><option value="Female">Perempuan</option></select></label>
+              <label>Status menikah<select name="Married"><option value="Yes">Menikah</option><option value="No">Belum menikah</option></select></label>
+              <label>Jumlah tanggungan<select name="Dependents"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3+">3 atau lebih</option></select></label>
+              <label>Pendidikan<select name="Education"><option value="Graduate">Lulusan perguruan tinggi</option><option value="Not Graduate">Bukan lulusan PT</option></select></label>
+              <label>Wiraswasta<select name="Self_Employed"><option value="No">Tidak</option><option value="Yes">Ya</option></select></label>
+              <label>Lokasi properti<select name="Property_Area"><option value="Semiurban">Pinggiran kota</option><option value="Urban">Perkotaan</option><option value="Rural">Pedesaan</option></select></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Keuangan</legend>
+            <p class="unit-note">Semua nominal memakai satuan asli dataset (Dream Housing Finance, India). Sumber data tidak menyebut mata uangnya, jadi angka di sini dibaca sebagai <b>unit</b>, bukan rupiah.</p>
+            <div class="slider-field">
+              <label for="ApplicantIncome">Pendapatan pemohon / bulan</label>
+              <input id="ApplicantIncome" name="ApplicantIncome" type="number" min="0" step="100" value="5000" required>
+              <input type="range" data-for="ApplicantIncome" min="0" max="20000" step="100" value="5000" aria-label="Geser pendapatan pemohon">
+              <small>Nilai tengah pemohon di dataset: 3.812 unit/bulan</small>
+            </div>
+            <div class="slider-field">
+              <label for="CoapplicantIncome">Pendapatan penjamin / bulan</label>
+              <input id="CoapplicantIncome" name="CoapplicantIncome" type="number" min="0" step="100" value="0" required>
+              <input type="range" data-for="CoapplicantIncome" min="0" max="20000" step="100" value="0" aria-label="Geser pendapatan penjamin">
+              <small>Isi 0 jika tidak ada penjamin</small>
+            </div>
+            <div class="slider-field">
+              <label for="loanFull">Jumlah pinjaman</label>
+              <input id="loanFull" type="number" min="10000" step="1000" value="120000" required>
+              <input type="range" data-for="loanFull" min="10000" max="700000" step="1000" value="120000" aria-label="Geser jumlah pinjaman">
+              <small>Nilai tengah di dataset: 128.000 unit</small>
+            </div>
+            <div class="form-grid">
+              <label>Jangka waktu<select name="Loan_Amount_Term"><option value="360">360 bulan (30 thn)</option><option value="300">300 bulan (25 thn)</option><option value="240">240 bulan (20 thn)</option><option value="180">180 bulan (15 thn)</option><option value="120">120 bulan (10 thn)</option><option value="84">84 bulan (7 thn)</option><option value="60">60 bulan (5 thn)</option><option value="36">36 bulan (3 thn)</option><option value="12">12 bulan (1 thn)</option></select></label>
+              <label>Riwayat kredit<select name="Credit_History"><option value="1">Baik (memenuhi pedoman)</option><option value="0">Buruk (tidak memenuhi)</option></select><small>Faktor paling berpengaruh di dataset ini</small></label>
+            </div>
+          </fieldset>
+        </form>
+      </article>
+
+      <aside class="side">
+        <section class="panel result-panel" id="resultPanel" aria-live="polite">
+          <div class="result-head"><h2>Hasil Prediksi</h2><span class="live" id="liveState">Langsung diperbarui</span></div>
+          <p class="decision" id="decision">Menghitung…</p>
+          <div class="meter" aria-hidden="true"><div class="meter-fill" id="meterFill"></div><div class="meter-mark"></div></div>
+          <div class="meter-scale"><span>0%</span><span>batas 50%</span><span>100%</span></div>
+          <p class="prob">Peluang disetujui: <strong id="prob">–</strong></p>
+          <p id="resultError" class="error" hidden></p>
+          <div id="suggestBox" hidden>
+            <h3>Agar diterima, cukup ubah salah satu:</h3>
+            <ul id="suggestions" class="suggestions"></ul>
+          </div>
+          <p id="noSuggest" class="note" hidden>Model tidak menemukan satu perubahan tunggal yang membuat pengajuan ini diterima.</p>
+          <p class="note">Ini perkiraan model dari data latih, bukan keputusan resmi.</p>
+        </section>
+
+        <section class="panel">
+          <h2>Pendapat 5 Model</h2>
+          <p class="hint">Prediksi tiap model untuk pemohon yang sama.</p>
+          <ul id="modelVotes" class="votes"></ul>
+        </section>
+      </aside>
     </section>
 
-    <section class="dashboard-grid">
+    <section class="panel">
+      <h2>Peluang Disetujui vs Jumlah Pinjaman</h2>
+      <p class="hint">Peluang disetujui untuk profil di atas jika hanya jumlah pinjaman yang diubah. Klik grafik untuk mencoba jumlah tersebut.</p>
+      <svg id="curve" class="curve" role="img" aria-label="Grafik peluang disetujui terhadap jumlah pinjaman"></svg>
+    </section>
+
+    <section class="metrics-grid">
+      <article class="metric-card"><span>Jumlah data</span><strong>{{ metrics.dataset_rows }}</strong></article>
+      <article class="metric-card"><span>Data latih / uji</span><strong>{{ metrics.train_rows }} / {{ metrics.test_rows }}</strong></article>
+      <article class="metric-card"><span>Model dipakai</span><strong>{{ best_model }}</strong></article>
+      <article class="metric-card"><span>Akurasi {{ best_model }}</span><strong>{{ "%.1f"|format(best.accuracy * 100) }}%</strong></article>
+    </section>
+
+    <section class="eval-grid">
       <article class="panel">
         <h2>Perbandingan Model</h2>
+        <p class="hint">Diurutkan dari akurasi tertinggi pada {{ metrics.test_rows }} data uji.</p>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Model</th><th>Akurasi</th><th>Precision</th><th>Recall</th><th>F1</th><th>AUC</th></tr></thead>
+            <thead><tr><th scope="col">Model</th><th scope="col">Akurasi</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">F1</th><th scope="col">AUC</th></tr></thead>
             <tbody>
-            {% for row in results|sort(attribute="accuracy", reverse=true) %}
+            {% for row in ranked %}
               <tr class="{{ 'selected' if row.model == best_model }}">
-                <td>{{ row.model }}</td>
-                <td>{{ "%.2f"|format(row.accuracy * 100) }}%</td>
+                <th scope="row">{{ row.model }}{% if row.model == best_model %} <span class="tag">dipakai</span>{% endif %}</th>
+                <td><div class="bar"><span style="width: {{ row.accuracy * 100 }}%"></span></div>{{ "%.1f"|format(row.accuracy * 100) }}%</td>
                 <td>{{ "%.3f"|format(row.precision) }}</td>
                 <td>{{ "%.3f"|format(row.recall) }}</td>
                 <td>{{ "%.3f"|format(row.f1) }}</td>
@@ -45,42 +129,176 @@
         </div>
       </article>
 
-      <article class="panel form-panel">
-        <h2>Simulasi Prediksi</h2>
-        <form id="predictionForm">
-          <div class="form-grid">
-            <label>Jenis Kelamin<select name="Gender"><option>Male</option><option>Female</option></select></label>
-            <label>Status Menikah<select name="Married"><option>Yes</option><option>No</option></select></label>
-            <label>Tanggungan<select name="Dependents"><option>0</option><option>1</option><option>2</option><option>3+</option></select></label>
-            <label>Pendidikan<select name="Education"><option>Graduate</option><option>Not Graduate</option></select></label>
-            <label>Wiraswasta<select name="Self_Employed"><option>No</option><option>Yes</option></select></label>
-            <label>Area Properti<select name="Property_Area"><option>Semiurban</option><option>Urban</option><option>Rural</option></select></label>
-            <label>Pendapatan Pemohon<input name="ApplicantIncome" type="number" min="0" value="5000" required></label>
-            <label>Pendapatan Penjamin<input name="CoapplicantIncome" type="number" min="0" value="0" required></label>
-            <label>Jumlah Pinjaman<input name="LoanAmount" type="number" min="1" value="120" required></label>
-            <label>Jangka Waktu (hari)<input name="Loan_Amount_Term" type="number" min="1" value="360" required></label>
-            <label>Riwayat Kredit<select name="Credit_History"><option value="1">1 - Baik</option><option value="0">0 - Buruk</option></select></label>
-          </div>
-          <button type="submit">Analisis Pengajuan</button>
-        </form>
-        <div id="predictionResult" class="result" hidden></div>
+      <article class="panel">
+        <h2>Confusion Matrix · {{ best_model }}</h2>
+        <p class="hint">Baris = label asli, kolom = prediksi.</p>
+        {% set cm = best.confusion_matrix %}
+        <table class="cm">
+          <thead><tr><th></th><th scope="col">Prediksi ditolak</th><th scope="col">Prediksi diterima</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Asli ditolak</th><td class="ok">{{ cm[0][0] }}</td><td class="bad">{{ cm[0][1] }}</td></tr>
+            <tr><th scope="row">Asli diterima</th><td class="bad">{{ cm[1][0] }}</td><td class="ok">{{ cm[1][1] }}</td></tr>
+          </tbody>
+        </table>
+        <p class="hint">{{ cm[0][0] + cm[1][1] }} dari {{ metrics.test_rows }} tebakan benar. {{ cm[0][1] }} pengajuan yang seharusnya ditolak diprediksi diterima.</p>
       </article>
     </section>
   </main>
 
   <script>
-    document.getElementById("predictionForm").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const response = await fetch("/predict", {
-        method: "POST",
-        body: new FormData(event.target)
-      });
-      const data = await response.json();
-      const result = document.getElementById("predictionResult");
-      result.hidden = false;
-      result.className = "result " + (data.status_code === "Y" ? "approved" : "rejected");
-      result.innerHTML = "<span>Hasil Prediksi</span><strong>" + data.decision + "</strong><small>Probabilitas diterima: " + data.probability + "%</small>";
+    const BEST_MODEL = {{ best_model|tojson }};
+    const form = document.getElementById("predictionForm");
+    const panel = document.getElementById("resultPanel");
+    const fmt = (n) => Number(n).toLocaleString("id-ID");
+    const presets = {
+      good: { Gender: "Male", Married: "Yes", Dependents: "0", Education: "Graduate", Self_Employed: "No", Property_Area: "Semiurban",
+              ApplicantIncome: 6000, CoapplicantIncome: 2000, loanFull: 120000, Loan_Amount_Term: "360", Credit_History: "1" },
+      weak: { Gender: "Male", Married: "No", Dependents: "3+", Education: "Not Graduate", Self_Employed: "Yes", Property_Area: "Rural",
+              ApplicantIncome: 2000, CoapplicantIncome: 0, loanFull: 300000, Loan_Amount_Term: "180", Credit_History: "0" }
+    };
+
+    function setField(name, value) {
+      form.elements[name].value = value;
+      const range = form.querySelector(`[data-for="${name}"]`);
+      if (range) range.value = value;
+    }
+
+    // the model was trained on LoanAmount in thousands, so the full amount is divided before sending
+    function formData() {
+      const data = new FormData(form);
+      data.set("LoanAmount", Number(document.getElementById("loanFull").value) / 1000);
+      return data;
+    }
+
+    let timer, requestId = 0;
+    function schedule() {
+      document.getElementById("liveState").textContent = "Menghitung…";
+      clearTimeout(timer);
+      timer = setTimeout(analyze, 200);
+    }
+
+    async function analyze() {
+      if (!form.checkValidity()) {
+        document.getElementById("liveState").textContent = "Periksa isian";
+        return;
+      }
+      const id = ++requestId;
+      const error = document.getElementById("resultError");
+      try {
+        const response = await fetch("/analyze", { method: "POST", body: formData() });
+        if (!response.ok) throw new Error("Server membalas " + response.status);
+        const data = await response.json();
+        if (id !== requestId) return; // a newer request already started
+        error.hidden = true;
+        render(data);
+      } catch (err) {
+        error.textContent = "Prediksi gagal (" + err.message + "). Coba lagi.";
+        error.hidden = false;
+      }
+      document.getElementById("liveState").textContent = "Langsung diperbarui";
+    }
+
+    const SUGGEST_TEXT = {
+      Credit_History: () => "Perbaiki riwayat kredit menjadi <b>baik</b>",
+      LoanAmount: (v) => `Turunkan pinjaman ke <b>${fmt(v * 1000)}</b>`,
+      CoapplicantIncome: (v) => `Tambah penjamin berpendapatan <b>${fmt(v)}</b>/bulan`,
+      Loan_Amount_Term: (v) => `Ubah jangka waktu ke <b>${v} bulan</b>`
+    };
+
+    function render(data) {
+      const approved = data.status_code === "Y";
+      panel.className = "panel result-panel " + (approved ? "approved" : "rejected");
+      document.getElementById("decision").textContent = approved ? "Kemungkinan diterima" : "Kemungkinan ditolak";
+      document.getElementById("prob").textContent = data.probability.toLocaleString("id-ID") + "%";
+      document.getElementById("meterFill").style.width = data.probability + "%";
+
+      const list = document.getElementById("suggestions");
+      list.innerHTML = "";
+      for (const s of data.suggestions) {
+        const li = document.createElement("li");
+        li.innerHTML = `<span>${SUGGEST_TEXT[s.field](s.value)}</span><span class="pill">${s.probability.toLocaleString("id-ID")}%</span><button type="button" class="apply">Terapkan</button>`;
+        li.querySelector("button").addEventListener("click", () => {
+          if (s.field === "LoanAmount") setField("loanFull", s.value * 1000);
+          else setField(s.field, s.value);
+          schedule();
+        });
+        list.appendChild(li);
+      }
+      document.getElementById("suggestBox").hidden = approved || !data.suggestions.length;
+      document.getElementById("noSuggest").hidden = approved || data.suggestions.length > 0;
+
+      const votes = document.getElementById("modelVotes");
+      votes.innerHTML = "";
+      for (const m of [...data.models].sort((a, b) => b.probability - a.probability)) {
+        const ok = m.probability >= 50;
+        const li = document.createElement("li");
+        li.className = ok ? "yes" : "no";
+        li.innerHTML = `<span class="vote-name">${m.model}${m.model === BEST_MODEL ? ' <span class="tag">dipakai</span>' : ""}</span>
+          <span class="vote-bar"><span style="width:${m.probability}%"></span></span>
+          <span class="vote-val">${ok ? "Terima" : "Tolak"} · ${Math.round(m.probability)}%</span>`;
+        votes.appendChild(li);
+      }
+
+      drawCurve(data.curve, Number(document.getElementById("loanFull").value) / 1000);
+    }
+
+    // inline SVG line chart: x = loan amount (thousands), y = approval probability
+    const H = 240, L = 44, R = 16, T = 12, B = 32;
+    let lastCurve;
+    function drawCurve(points, current) {
+      lastCurve = [points, current];
+      const svg = document.getElementById("curve");
+      // viewBox follows the real width so axis text stays readable on phones
+      const W = Math.max(300, svg.clientWidth);
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      const ticks = W < 600 ? [0, 200, 400, 700] : [0, 100, 200, 300, 400, 500, 600, 700];
+      const maxX = points[points.length - 1].amount;
+      const x = (a) => L + (a / maxX) * (W - L - R);
+      const y = (p) => T + (1 - p / 100) * (H - T - B);
+      const path = points.map((p, i) => (i ? "L" : "M") + x(p.amount).toFixed(1) + " " + y(p.probability).toFixed(1)).join(" ");
+      const near = points.reduce((a, b) => Math.abs(b.amount - current) < Math.abs(a.amount - current) ? b : a);
+      let grid = "";
+      for (const p of [0, 25, 50, 75, 100]) {
+        grid += `<line x1="${L}" x2="${W - R}" y1="${y(p)}" y2="${y(p)}" class="${p === 50 ? "threshold" : "gridline"}"/>
+                 <text x="${L - 8}" y="${y(p) + 4}" text-anchor="end" class="axis">${p}%</text>`;
+      }
+      for (const a of ticks) {
+        grid += `<text x="${x(a)}" y="${H - 10}" text-anchor="${a === 700 ? "end" : a ? "middle" : "start"}" class="axis">${a ? a + "rb" : 0}</text>`;
+      }
+      const cx = x(Math.min(current, maxX)), cy = y(near.probability);
+      svg.innerHTML = `${grid}
+        <path d="${path}" class="line"/>
+        <line x1="${cx}" x2="${cx}" y1="${T}" y2="${H - B}" class="cursor"/>
+        <circle cx="${cx}" cy="${cy}" r="6" class="dot ${near.probability >= 50 ? "yes" : "no"}"/>
+        <text x="${Math.min(cx + 10, W - 140)}" y="${Math.max(cy - 10, 24)}" class="dot-label">${fmt(Math.round(current) * 1000)} · ${Math.round(near.probability)}%</text>`;
+      svg.onclick = (event) => {
+        const box = svg.getBoundingClientRect();
+        const px = (event.clientX - box.left) * (W / box.width);
+        const amount = Math.round(Math.max(10, Math.min(maxX, ((px - L) / (W - L - R)) * maxX)));
+        setField("loanFull", amount * 1000);
+        schedule();
+      };
+    }
+
+    form.querySelectorAll("input[type=range]").forEach((range) => range.addEventListener("input", () => {
+      form.elements[range.dataset.for].value = range.value;
+      schedule();
+    }));
+    form.addEventListener("input", (event) => {
+      if (event.target.type === "range") return;
+      const range = form.querySelector(`[data-for="${event.target.id}"]`);
+      if (range) range.value = event.target.value;
+      schedule();
     });
+    form.addEventListener("submit", (event) => { event.preventDefault(); analyze(); });
+
+    document.querySelectorAll("[data-preset]").forEach((chip) => chip.addEventListener("click", () => {
+      for (const [name, value] of Object.entries(presets[chip.dataset.preset])) setField(name, value);
+      schedule();
+    }));
+
+    window.addEventListener("resize", () => lastCurve && drawCurve(...lastCurve));
+    analyze();
   </script>
 </body>
 </html>

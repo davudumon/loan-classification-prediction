@@ -29,6 +29,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_PATH = BASE_DIR / "data" / "loan_data_set.csv"
 MODEL_PATH = BASE_DIR / "loan_model.joblib"
 METRICS_PATH = BASE_DIR / "model_metrics.json"
+ALL_MODELS_PATH = BASE_DIR / "all_models.joblib"
 
 
 def make_pipeline(model):
@@ -124,6 +125,7 @@ def main():
     best_name = max(results, key=lambda item: item["accuracy"])["model"]
     best_pipeline = fitted[best_name]
     joblib.dump(best_pipeline, MODEL_PATH)
+    joblib.dump(fitted, ALL_MODELS_PATH)
 
     metrics = {
         "dataset": "burak3ergun/loan-data-set",
